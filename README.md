@@ -373,6 +373,73 @@ journalctl -u atomman -f
 
 ---
 
+## Full install on clean Ubuntu 26.04
+
+```bash
+# First the packages
+sudo apt install python3 python3-pip dmidecode pciutils lshw
+
+# This environment is externally managed, so install venv
+sudo apt install python3-serial
+sudo apt install python3.14-venv
+sudo python3 -m venv /opt/atomman-venv
+sudo /opt/atomman-venv/bin/pip install nvidia-ml-py pyserial
+sudo chown -R root:root /opt/atomman-venv
+
+# Configure own user access to run the script and deddicated user for the service
+sudo usermod -aG dialout aoikarasu
+sudo useradd -r -s /usr/sbin/nologin -G dialout atomman
+
+# Prepare target dir, fetch the script, copy and grant access be run by any user
+sudo mkdir -p /opt/atomman
+sudo apt install git
+git clone https://github.com/aoikarasu/AtomMan.git /tmp/AtomMan
+sudo cp /tmp/AtomMan/screen.py /opt/atomman/screen.py
+sudo chown atomman:dialout /opt/atomman/screen.py
+sudo chmod 664 /opt/atomman/screen.py
+```
+
+Test run from the terminal:
+
+```bash
+/opt/atomman-venv/bin/python /opt/atomman/screen.py
+```
+
+Configure the service:
+
+```bash
+sudo nano /etc/systemd/system/atomman.service
+```
+
+Paste the content:
+
+```ini
+# /etc/systemd/system/atomman.service
+[Unit]
+Description=AtomMan Screen Daemon
+After=network.target
+
+[Service]
+ExecStart=/opt/atomman-venv/bin/python /opt/atomman/screen.py --start-delay 5
+WorkingDirectory=/opt/atomman
+Restart=always
+User=atomman
+Group=dialout
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Install the service:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable atomman
+sudo systemctl start atomman
+```
+
+---
+
 ## License
 
 MIT License — use freely for personal or commercial projects.
